@@ -52,7 +52,7 @@ function optionalYear(value: unknown): number | null {
  * database menu separately via toPublicMenu.
  */
 export function getSiteCafe(
-  dbCafe: DbCafe | undefined,
+  dbCafe: DbCafe | null | undefined,
   fallback: Cafe,
 ): SiteCafe {
   if (!dbCafe) return fallback;

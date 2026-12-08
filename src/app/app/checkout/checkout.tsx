@@ -321,6 +321,13 @@ export function Checkout({ menu }: { menu: AppMenuSection[] }) {
         >
           {busy ? "Placing order…" : `Place order · ${formatPaise(summary.totalPaise)}`}
         </button>
+        <p className="app-muted text-center text-xs leading-5">
+          By placing your order you agree to our{" "}
+          <Link href="/privacy" className="underline underline-offset-2">
+            privacy notice
+          </Link>
+          .
+        </p>
       </form>
     </main>
   );

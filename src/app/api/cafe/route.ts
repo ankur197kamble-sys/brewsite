@@ -1,3 +1,4 @@
+import { refreshPublicContent } from "@/app/db/public-cache";
 import { eq } from "drizzle-orm";
 import { db } from "@/app/db";
 import { cafes } from "@/app/db/schema";
@@ -197,6 +198,7 @@ export async function POST(request: Request) {
 
     if (!cafe) return apiError("Café not found", 404);
 
+    refreshPublicContent(session.cafeId);
     return apiSuccess(cafe);
   } catch (error) {
     logError("Failed to save café:", error);

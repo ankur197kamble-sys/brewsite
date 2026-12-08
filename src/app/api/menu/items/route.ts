@@ -1,3 +1,4 @@
+import { refreshPublicContent } from "@/app/db/public-cache";
 import { createItem } from "@/app/db/menu";
 import { getCafeSession } from "@/app/lib/session";
 import { validateMenuItemInput } from "@/app/lib/menu";
@@ -15,6 +16,7 @@ export async function POST(request: Request) {
     const item = await createItem(session.cafeId, parsed.value);
     if (!item) return apiError("Category not found", 404);
 
+    refreshPublicContent(session.cafeId);
     return apiSuccess(item, 201);
   } catch (error) {
     logError("Failed to create menu item:", error);

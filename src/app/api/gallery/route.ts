@@ -1,3 +1,4 @@
+import { refreshPublicContent } from "@/app/db/public-cache";
 import { createGalleryImage, getGallery } from "@/app/db/gallery";
 import { getCafeSession } from "@/app/lib/session";
 import { validateGalleryImageInput } from "@/app/lib/gallery";
@@ -26,6 +27,7 @@ export async function POST(request: Request) {
     if (!parsed.ok) return apiError(parsed.error, 400);
 
     const image = await createGalleryImage(session.cafeId, parsed.value);
+    refreshPublicContent(session.cafeId);
     return apiSuccess(image, 201);
   } catch (error) {
     logError("Failed to create gallery image:", error);
