@@ -1,7 +1,9 @@
 import { defineConfig } from "drizzle-kit";
 import dotenv from "dotenv";
 
-dotenv.config({ path: ".env.local" });
+// .env.local is the Neon "dev" branch. `npm run db:push:live` preloads
+// .env.live (the live database); dotenv never overrides a value already set.
+dotenv.config({ path: ".env.local", quiet: true });
 
 export default defineConfig({
   schema: "./src/app/db/schema.ts",

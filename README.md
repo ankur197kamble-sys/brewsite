@@ -23,7 +23,9 @@ Drizzle ORM.
    ```bash
    npm install
    ```
-2. Create `.env.local` with the database connection string (never commit it):
+2. Create `.env.local` with the connection string of the Neon **dev**
+   branch, and `.env.live` with the live (main) branch's. Never commit either
+   (see [Environments](#environments)):
    ```
    DATABASE_URL=postgres://...
    ```
@@ -46,8 +48,8 @@ Drizzle ORM.
    ```
    To change a password later (e.g. a forgotten one), run the command below.
    It prompts for the new password without showing it and signs the account
-   out everywhere. It writes to the shared database, so it also applies to
-   the live site.
+   out everywhere. Like `create-user`, it writes to the live database
+   (`.env.live`).
    ```bash
    npm run set-password -- owner@example.com
    ```
@@ -55,6 +57,30 @@ Drizzle ORM.
    ```bash
    npm run dev
    ```
+
+## Environments
+
+Each environment has its own database (a Neon branch), so testing can never
+change a café's live site:
+
+| Environment | Neon branch | Used by | Set in |
+|---|---|---|---|
+| Production | `main` | the live site | Vercel, Production only |
+| Preview | `preview` | Vercel previews of pull requests | Vercel, Preview only |
+| Development | `dev` | `npm run dev`, `npm test` | `.env.local` |
+
+`.env.live` holds the live connection string for the scripts that must reach
+the real data: `backup`, `restore`, `create-user`, `set-password`,
+`import-cafe`, `backfill-gallery` and `db:push:live`. Everything else uses
+`.env.local`.
+
+The test suites refuse to run if `.env.local` points at the live database
+(`scripts/lib/live-guard.mjs` holds a fingerprint of its Neon endpoint, never
+the address). To refresh the dev or preview data, use **Reset from parent** on
+that branch in the Neon console.
+
+Schema changes: try them with `npm run db:push` (dev), then apply them with
+`npm run db:push:live` before merging the code that needs them.
 
 ## Onboarding a café's menu
 
@@ -111,7 +137,7 @@ is no connection. It never caches menus, prices or orders.
 ## Backups
 
 ```bash
-npm run backup        # saves backups/brewsite-<date>_<time>.json
+npm run backup        # saves backups/brewsite-<date>_<time>.json (live database)
 ```
 
 The backup captures every table (cafés, logins, menus, gallery, offers and
@@ -198,8 +224,8 @@ bucket must point inside `/cafes/` and carry no `?query`.
    automatically.
 2. The project name becomes the address (`<name>.vercel.app`).
 3. Under **Environment Variables**, add:
-   - `DATABASE_URL`: the same value as in `.env.local`. Paste it only into
-     Vercel.
+   - `DATABASE_URL`: the live (main) branch for **Production** only, and the
+     Neon `preview` branch for **Preview** only. Paste them only into Vercel.
    - `SITE_PREVIEW` = `true` while the café is not yet a customer: every page
      is marked `noindex` so search engines never list the demo.
    - The five R2 variables, once photo uploads are set up.
@@ -230,7 +256,8 @@ npm run test:orders    # tables, ordering, staff updates, loyalty, rate limits
 
 The suites call the real HTTP API as two throwaway `[test]` cafés, including
 cross-tenant attacks, and delete everything they create. They refuse to run
-against anything other than localhost.
+against anything other than localhost, or when `.env.local` points at the live
+database.
 
 Before merging:
 
