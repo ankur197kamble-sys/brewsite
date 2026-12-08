@@ -11,6 +11,7 @@ import { inArray } from "drizzle-orm";
 import { db } from "../../src/app/db/index.ts";
 import { cafes, users } from "../../src/app/db/schema.ts";
 import { hashPassword } from "../../src/app/lib/auth.ts";
+import { refuseLiveDatabase } from "./live-guard.mjs";
 
 // The first argument that isn't a --flag is the server address.
 export const BASE_URL =
@@ -20,6 +21,9 @@ if (!/^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(BASE_URL)) {
   console.error(`✗ Refusing to run against ${BASE_URL}: local dev servers only.`);
   process.exit(1);
 }
+
+// Tests create and delete data, so they never run against the live database.
+refuseLiveDatabase("the tests");
 
 export const run = randomBytes(4).toString("hex");
 export const tag = (label) => `Test ${run} ${label}`;
