@@ -7,6 +7,24 @@ export function isNonEmptyString(value: unknown): value is string {
   return typeof value === "string" && value.trim().length > 0;
 }
 
+/**
+ * A web link that is safe to put in an href: a full https:// address (http://
+ * is upgraded). Anything else, such as "javascript:…", "data:…" or plain
+ * text, gives null.
+ */
+export function httpsUrl(value: unknown): string | null {
+  if (!isNonEmptyString(value)) return null;
+  let url: URL;
+  try {
+    url = new URL(value.trim());
+  } catch {
+    return null;
+  }
+  if (url.protocol === "http:") url.protocol = "https:";
+  if (url.protocol !== "https:" || !url.hostname) return null;
+  return url.toString();
+}
+
 export function asRecord(value: unknown): Record<string, unknown> | null {
   if (typeof value !== "object" || value === null || Array.isArray(value)) {
     return null;

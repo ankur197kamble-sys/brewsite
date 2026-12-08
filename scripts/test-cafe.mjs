@@ -37,6 +37,12 @@ async function main() {
   section("Validation (café A)");
   expectStatus("missing name → 400", await call("POST", "/api/cafe", { cookie: a.cookie, body: { ...base, name: " " } }), 400);
   expectStatus("hero image from a disallowed host → 400", await call("POST", "/api/cafe", { cookie: a.cookie, body: { ...base, heroImage: "https://evil.example.com/x.jpg" } }), 400);
+  for (const [label, value] of [["javascript: link", "javascript:alert(1)"], ["data: link", "data:text/html,<b>x</b>"], ["plain text", "my insta page"]]) {
+    expectStatus(`Instagram as a ${label} → 400`, await call("POST", "/api/cafe", { cookie: a.cookie, body: { ...base, instagram: value } }), 400);
+    expectStatus(`Maps URL as a ${label} → 400`, await call("POST", "/api/cafe", { cookie: a.cookie, body: { ...base, mapsUrl: value } }), 400);
+  }
+  expectStatus("story over 5000 characters → 400", await call("POST", "/api/cafe", { cookie: a.cookie, body: { ...base, story: "x".repeat(5001) } }), 400);
+  expectStatus("tagline that isn't text → 400", await call("POST", "/api/cafe", { cookie: a.cookie, body: { ...base, tagline: { html: "<script>" } } }), 400);
 
   section("Saving details (café A)");
   let result = await call("POST", "/api/cafe", {
@@ -48,6 +54,11 @@ async function main() {
   check("highlights saved", cafe?.highlights === "Fresh brews · Comfort bites");
   check("founded year saved", cafe?.foundedYear === 2021);
   check("blank address lines dropped", cafe?.address === JSON.stringify(["Shop 1", "Some Road"]), cafe?.address);
+  check("https Instagram link saved", cafe?.instagram === "https://instagram.com/example", cafe?.instagram);
+
+  await call("POST", "/api/cafe", { cookie: a.cookie, body: { ...base, name: tag("A"), mapsUrl: "http://maps.google.com/?q=x" } });
+  cafe = await getCafe(a.cookie);
+  check("http:// Maps link is upgraded to https://", cafe?.mapsUrl === "https://maps.google.com/?q=x", cafe?.mapsUrl);
 
   await call("POST", "/api/cafe", { cookie: a.cookie, body: { ...base, name: tag("A"), foundedYear: 2021 } });
   cafe = await getCafe(a.cookie);

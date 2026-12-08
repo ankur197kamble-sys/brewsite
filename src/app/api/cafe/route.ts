@@ -5,15 +5,47 @@ import { normalizeStringList, serializeStringList } from "@/app/lib/site-cafe";
 import { parseImageUrl } from "@/app/lib/image-hosts";
 import { getCafeSession } from "@/app/lib/session";
 import { apiError, apiSuccess, readJsonBody } from "@/app/lib/api-response";
-import { asRecord, isNonEmptyString } from "@/app/lib/json";
+import { asRecord, httpsUrl, isNonEmptyString } from "@/app/lib/json";
 import { logError } from "@/app/lib/log";
 
 const MAX_GALLERY_IMAGES = 3;
 const MAX_HOURS_LINES = 10;
 const MAX_HOURS_LINE_LENGTH = 80;
 
+/** Generous, but stops a huge paste from bloating every public page. */
+const MAX_TEXT_LENGTH = 5000;
+const TEXT_FIELDS = {
+  name: "Café name",
+  highlights: "Highlights",
+  tagline: "Tagline",
+  story: "Story",
+  storySecondary: "Second story paragraph",
+  whatsapp: "WhatsApp",
+  phone: "Phone",
+} as const;
+const LINK_FIELDS = { instagram: "Instagram", mapsUrl: "Google Maps URL" } as const;
+
 function optionalText(value: unknown): string | null {
   return isNonEmptyString(value) ? value.trim() : null;
+}
+
+/** The first problem with the free-text and link fields, if any. */
+function textProblem(data: Record<string, unknown>): string | null {
+  for (const [field, label] of Object.entries(TEXT_FIELDS)) {
+    const value = data[field];
+    if (value !== undefined && value !== null && typeof value !== "string") {
+      return `${label} must be text`;
+    }
+    if (typeof value === "string" && value.trim().length > MAX_TEXT_LENGTH) {
+      return `${label} must be under ${MAX_TEXT_LENGTH} characters`;
+    }
+  }
+  for (const [field, label] of Object.entries(LINK_FIELDS)) {
+    if (isNonEmptyString(data[field]) && !httpsUrl(data[field])) {
+      return `${label} must be a full link starting with https://`;
+    }
+  }
+  return null;
 }
 
 type ListResult = { ok: true; value: string[] } | { ok: false; error: string };
@@ -100,6 +132,8 @@ export async function POST(request: Request) {
     if (!isNonEmptyString(data.name)) {
       return apiError("Café name is required", 400);
     }
+    const problem = textProblem(data);
+    if (problem) return apiError(problem, 400);
 
     // A missing, zero or implausible year is stored as "unknown" so the
     // public site hides it rather than showing "Since 0".
@@ -142,8 +176,8 @@ export async function POST(request: Request) {
         storySecondary: optionalText(data.storySecondary),
         whatsapp: optionalText(data.whatsapp),
         phone: optionalText(data.phone),
-        instagram: optionalText(data.instagram),
-        mapsUrl: optionalText(data.mapsUrl),
+        instagram: httpsUrl(data.instagram),
+        mapsUrl: httpsUrl(data.mapsUrl),
         address:
           addressLines.length > 0 ? serializeStringList(addressLines) : null,
         heroImage: heroImage.value,

@@ -1,6 +1,6 @@
 import type { cafes } from "@/app/db/schema";
 import type { Cafe } from "@/app/data/cafe";
-import { isNonEmptyString, normalizeStringList } from "@/app/lib/json";
+import { httpsUrl, isNonEmptyString, normalizeStringList } from "@/app/lib/json";
 
 // Re-exported so existing importers of these helpers keep working.
 export { normalizeStringList, serializeStringList } from "@/app/lib/json";
@@ -67,8 +67,8 @@ export function getSiteCafe(
     storySecondary: pickString(dbCafe.storySecondary, fallback.storySecondary),
     whatsapp: optionalString(dbCafe.whatsapp),
     phone: optionalString(dbCafe.phone),
-    instagram: optionalString(dbCafe.instagram),
-    mapsUrl: optionalString(dbCafe.mapsUrl),
+    instagram: httpsUrl(dbCafe.instagram),
+    mapsUrl: httpsUrl(dbCafe.mapsUrl),
     address: normalizeStringList(dbCafe.address, []),
     heroImage: pickString(dbCafe.heroImage, fallback.heroImage),
     galleryImages: normalizeStringList(
