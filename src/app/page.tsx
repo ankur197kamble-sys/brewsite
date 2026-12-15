@@ -89,7 +89,7 @@ export default async function Home() {
   let offerRows: OfferView[] = [];
 
   try {
-    let gallery: Awaited<ReturnType<typeof getPublishedGallery>>;
+    let gallery: Awaited<ReturnType<typeof getCachedGallery>>;
     [dbCafe, menuCategories, gallery, offerRows] = await Promise.all([
       loadPublicCafe(),
       getCachedMenu(cafeId),
