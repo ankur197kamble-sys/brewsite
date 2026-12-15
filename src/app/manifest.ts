@@ -1,5 +1,5 @@
 import type { MetadataRoute } from "next";
-import { getCafe } from "@/app/db/cafe";
+import { getCachedCafe } from "@/app/db/public-cache";
 import { cafe as fallbackCafe } from "@/app/data/cafe";
 import { getSiteCafe } from "@/app/lib/site-cafe";
 import { getPublicCafeId } from "@/app/lib/tenant";
@@ -33,7 +33,7 @@ function homeScreenName(name: string): string {
  * letting a phone install the app under a demo name.
  */
 export default async function manifest(): Promise<MetadataRoute.Manifest> {
-  const dbCafe = await withRetry(() => getCafe(getPublicCafeId()));
+  const dbCafe = await withRetry(() => getCachedCafe(getPublicCafeId()));
   if (!dbCafe) throw new Error("Café not found");
   const site = getSiteCafe(dbCafe, fallbackCafe);
 

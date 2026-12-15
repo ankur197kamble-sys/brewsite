@@ -28,6 +28,7 @@ import {
   type TodayTotals,
 } from "@/app/lib/orders";
 import { CAFE_TIME_ZONE } from "@/app/lib/cafe-time";
+import { treatCode } from "@/app/lib/treat-code";
 
 /**
  * Ordering data access. Staff functions take the cafeId from the session and
@@ -359,16 +360,18 @@ export async function getPublicOrder(token: string): Promise<PublicOrderView | u
   if (row.customerPhone) {
     // The card only after this order was collected and paid in person: the
     // number is not verified, so it must not open someone else's card.
-    let card: { stamps: number; rewardsAvailable: number } | null = null;
+    let card: NonNullable<PublicOrderView["loyalty"]>["card"] = null;
     if (status === "completed") {
       const [found] = await db
         .select()
         .from(loyaltyCards)
         .where(and(eq(loyaltyCards.cafeId, row.cafeId), eq(loyaltyCards.phone, row.customerPhone)))
         .limit(1);
+      const available = found ? rewardsAvailable(found.stamps, found.rewardsRedeemed) : 0;
       card = {
         stamps: found?.stamps ?? 0,
-        rewardsAvailable: found ? rewardsAvailable(found.stamps, found.rewardsRedeemed) : 0,
+        rewardsAvailable: available,
+        treatCode: available > 0 ? treatCode(row.cafeId, row.publicToken) : null,
       };
     }
     loyalty = { phone: row.customerPhone.slice(-4), card };
@@ -505,6 +508,45 @@ export async function getLoyaltyCard(cafeId: number, phone: string): Promise<Loy
   const stamps = card?.stamps ?? 0;
   const redeemed = card?.rewardsRedeemed ?? 0;
   return { phone, stamps, rewardsRedeemed: redeemed, rewardsAvailable: rewardsAvailable(stamps, redeemed) };
+}
+
+/**
+ * Deletes a customer's loyalty data when they withdraw consent: their card
+ * (number and stamps) and the copy of their number on every order, including
+ * orders still being prepared. Clearing the orders first matters: completing
+ * an order that still carried the number would create the card again.
+ * Both statements run in one transaction.
+ */
+export async function eraseLoyaltyCustomer(
+  cafeId: number,
+  phone: string,
+): Promise<{ cardDeleted: boolean; ordersCleared: number }> {
+  const [cleared, deleted] = await db.batch([
+    db
+      .update(orders)
+      .set({ customerPhone: null, updatedAt: new Date() })
+      .where(and(eq(orders.cafeId, cafeId), eq(orders.customerPhone, phone)))
+      .returning({ id: orders.id }),
+    db
+      .delete(loyaltyCards)
+      .where(and(eq(loyaltyCards.cafeId, cafeId), eq(loyaltyCards.phone, phone)))
+      .returning({ id: loyaltyCards.id }),
+  ]);
+  return { cardDeleted: deleted.length > 0, ordersCleared: cleared.length };
+}
+
+/**
+ * True if `code` is the treat code of one of this number's collected orders
+ * at this café, i.e. the person at the counter holds that order's link.
+ */
+export async function hasTreatProof(cafeId: number, phone: string, code: string): Promise<boolean> {
+  const rows = await db
+    .select({ token: orders.publicToken })
+    .from(orders)
+    .where(and(eq(orders.cafeId, cafeId), eq(orders.customerPhone, phone), eq(orders.status, "completed")))
+    .orderBy(desc(orders.createdAt))
+    .limit(200);
+  return rows.some((row) => treatCode(cafeId, row.token) === code);
 }
 
 /** Redeems one reward if one is available; the check and update are one statement. */

@@ -1,3 +1,4 @@
+import { refreshPublicContent } from "@/app/db/public-cache";
 import { deleteItem, moveItem, updateItem } from "@/app/db/menu";
 import { getCafeSession } from "@/app/lib/session";
 import {
@@ -29,6 +30,7 @@ export async function PATCH(request: Request, context: Context) {
       const moved = await moveItem(cafeId, itemId, move);
       if (moved === "not_found") return apiError("Menu item not found", 404);
       if (moved === "edge") return apiError("Item cannot move further", 400);
+      refreshPublicContent(session.cafeId);
       return apiSuccess({ moved: true });
     }
 
@@ -45,6 +47,7 @@ export async function PATCH(request: Request, context: Context) {
       return apiError("Menu item not found", 404);
     }
 
+    refreshPublicContent(session.cafeId);
     return apiSuccess(result.item);
   } catch (error) {
     logError("Failed to update menu item:", error);
@@ -63,6 +66,7 @@ export async function DELETE(_request: Request, context: Context) {
     const deleted = await deleteItem(session.cafeId, itemId);
     if (!deleted) return apiError("Menu item not found", 404);
 
+    refreshPublicContent(session.cafeId);
     return apiSuccess({ deleted: true });
   } catch (error) {
     logError("Failed to delete menu item:", error);

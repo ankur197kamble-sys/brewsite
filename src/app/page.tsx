@@ -9,10 +9,12 @@ import { Reveal } from "@/app/components/reveal";
 import { SectionIntro } from "@/app/components/section-intro";
 import { SiteMark } from "@/app/components/site-mark";
 import { cafe } from "@/app/data/cafe";
-import { getCafe } from "@/app/db/cafe";
-import { getPublishedGallery } from "@/app/db/gallery";
-import { getMenu } from "@/app/db/menu";
-import { getPublishedOffers } from "@/app/db/offers";
+import {
+  getCachedCafe,
+  getCachedGallery,
+  getCachedMenu,
+  getCachedOffers,
+} from "@/app/db/public-cache";
 import { toPublicGallery, type GalleryImageView } from "@/app/lib/gallery";
 import { toPublicMenu, type MenuCategoryView } from "@/app/lib/menu";
 import {
@@ -58,12 +60,12 @@ const galleryTiles = [
 ];
 
 /** One café lookup per request, shared by the page and its metadata. */
-const loadPublicCafe = cache(async (): Promise<DbCafe | undefined> => {
+const loadPublicCafe = cache(async (): Promise<DbCafe | null> => {
   try {
-    return await getCafe(getPublicCafeId());
+    return await getCachedCafe(getPublicCafeId());
   } catch (error) {
     console.error("Failed to load café from database:", error);
-    return undefined;
+    return null;
   }
 });
 
@@ -80,7 +82,7 @@ export async function generateMetadata(): Promise<Metadata> {
 
 export default async function Home() {
   const cafeId = getPublicCafeId();
-  let dbCafe: DbCafe | undefined;
+  let dbCafe: DbCafe | null = null;
   let menuCategories: MenuCategoryView[] = [];
   let galleryRows: GalleryImageView[] = [];
   let galleryManaged = false;
@@ -90,9 +92,9 @@ export default async function Home() {
     let gallery: Awaited<ReturnType<typeof getPublishedGallery>>;
     [dbCafe, menuCategories, gallery, offerRows] = await Promise.all([
       loadPublicCafe(),
-      getMenu(cafeId),
-      getPublishedGallery(cafeId),
-      getPublishedOffers(cafeId),
+      getCachedMenu(cafeId),
+      getCachedGallery(cafeId),
+      getCachedOffers(cafeId),
     ]);
     galleryRows = gallery.published;
     galleryManaged = gallery.managed;
@@ -554,30 +556,31 @@ export default async function Home() {
         <div className="mx-auto flex max-w-[88rem] flex-col justify-between gap-7 border-t border-[var(--line)] py-9 text-sm text-[var(--ink-muted)] sm:flex-row sm:items-center">
           <SiteMark name={siteCafe.name} className="text-[#f3e3d0]" />
 
-          {(siteCafe.instagram || siteCafe.mapsUrl) && (
-            <nav className="flex gap-7" aria-label="Elsewhere">
-              {siteCafe.instagram && (
-                <a
-                  href={siteCafe.instagram}
-                  target="_blank"
-                  rel="noreferrer"
-                  className="link-underline transition hover:text-[#f3e3d0]"
-                >
-                  Instagram
-                </a>
-              )}
-              {siteCafe.mapsUrl && (
-                <a
-                  href={siteCafe.mapsUrl}
-                  target="_blank"
-                  rel="noreferrer"
-                  className="link-underline transition hover:text-[#f3e3d0]"
-                >
-                  Directions
-                </a>
-              )}
-            </nav>
-          )}
+          <nav className="flex flex-wrap gap-7" aria-label="More links">
+            {siteCafe.instagram && (
+              <a
+                href={siteCafe.instagram}
+                target="_blank"
+                rel="noreferrer"
+                className="link-underline transition hover:text-[#f3e3d0]"
+              >
+                Instagram
+              </a>
+            )}
+            {siteCafe.mapsUrl && (
+              <a
+                href={siteCafe.mapsUrl}
+                target="_blank"
+                rel="noreferrer"
+                className="link-underline transition hover:text-[#f3e3d0]"
+              >
+                Directions
+              </a>
+            )}
+            <Link href="/privacy" className="link-underline transition hover:text-[#f3e3d0]">
+              Privacy notice
+            </Link>
+          </nav>
 
           <p>
             © {new Date().getFullYear()} {siteCafe.name}

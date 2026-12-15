@@ -1,3 +1,4 @@
+import { refreshPublicContent } from "@/app/db/public-cache";
 import {
   deleteGalleryImage,
   moveGalleryImage,
@@ -34,6 +35,7 @@ export async function PATCH(request: Request, context: Context) {
       if (moved === "conflict") {
         return apiError("The gallery changed. Please refresh and try again.", 409);
       }
+      refreshPublicContent(session.cafeId);
       return apiSuccess({ moved: true });
     }
 
@@ -43,6 +45,7 @@ export async function PATCH(request: Request, context: Context) {
     const image = await updateGalleryImage(cafeId, imageId, parsed.value);
     if (!image) return apiError("Gallery image not found", 404);
 
+    refreshPublicContent(session.cafeId);
     return apiSuccess(image);
   } catch (error) {
     logError("Failed to update gallery image:", error);
@@ -61,6 +64,7 @@ export async function DELETE(_request: Request, context: Context) {
     const deleted = await deleteGalleryImage(session.cafeId, imageId);
     if (!deleted) return apiError("Gallery image not found", 404);
 
+    refreshPublicContent(session.cafeId);
     return apiSuccess({ deleted: true });
   } catch (error) {
     logError("Failed to delete gallery image:", error);

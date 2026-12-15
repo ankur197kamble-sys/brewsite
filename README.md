@@ -241,6 +241,20 @@ file's bytes, not its name), and 100 uploads per café per day. Image links
 must be https (http links are upgraded automatically); links to the photo
 bucket must point inside `/cafes/` and carry no `?query`.
 
+## Caching and the privacy notice
+
+The public website, customer app and `/privacy` read café details, menu,
+gallery and offers through `src/app/db/public-cache.ts`, so most visits never
+reach the database. Every dashboard save calls `refreshPublicContent(cafeId)`,
+so changes show on the next page load. Changes made outside the dashboard
+(scripts, the Neon console) appear within 5 minutes. Orders, order status,
+stamps, tables and the dashboard are never cached. `next dev` skips the cache.
+
+`/privacy` is the customer privacy notice (India's DPDP Act). It fills in the
+café's name, address and contact details from the database, and is linked
+from the website footer and the checkout. Update `LAST_UPDATED` in
+`src/app/privacy/page.tsx` whenever its wording changes.
+
 ## Deploying (Vercel)
 
 1. Sign in at [vercel.com](https://vercel.com) with GitHub, then choose

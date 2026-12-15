@@ -230,7 +230,8 @@ export type PublicOrderView = {
   loyalty: {
     /** Last four digits only. */
     phone: string;
-    card: { stamps: number; rewardsAvailable: number } | null;
+    /** `treatCode`: shown only on a collected order while a treat is ready. */
+    card: { stamps: number; rewardsAvailable: number; treatCode: string | null } | null;
   } | null;
 };
 

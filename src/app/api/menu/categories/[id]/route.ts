@@ -1,3 +1,4 @@
+import { refreshPublicContent } from "@/app/db/public-cache";
 import { deleteCategory, moveCategory, updateCategory } from "@/app/db/menu";
 import { getCafeSession } from "@/app/lib/session";
 import {
@@ -29,6 +30,7 @@ export async function PATCH(request: Request, context: Context) {
       const moved = await moveCategory(cafeId, categoryId, move);
       if (moved === "not_found") return apiError("Category not found", 404);
       if (moved === "edge") return apiError("Category cannot move further", 400);
+      refreshPublicContent(session.cafeId);
       return apiSuccess({ moved: true });
     }
 
@@ -38,6 +40,7 @@ export async function PATCH(request: Request, context: Context) {
     const category = await updateCategory(cafeId, categoryId, parsed.value);
     if (!category) return apiError("Category not found", 404);
 
+    refreshPublicContent(session.cafeId);
     return apiSuccess(category);
   } catch (error) {
     logError("Failed to update category:", error);
@@ -68,6 +71,7 @@ export async function DELETE(_request: Request, context: Context) {
       );
     }
 
+    refreshPublicContent(session.cafeId);
     return apiSuccess({ deleted: true });
   } catch (error) {
     logError("Failed to delete category:", error);
