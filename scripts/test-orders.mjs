@@ -75,6 +75,7 @@ async function main() {
   expectStatus("POST /api/tables → 401", await call("POST", "/api/tables", { body: { label: "x" } }), 401);
   expectStatus("POST /api/loyalty → 401", await call("POST", "/api/loyalty", { body: { phone: "9876543210" } }), 401);
   expectStatus("POST /api/loyalty/redeem → 401", await call("POST", "/api/loyalty/redeem", { body: { phone: "9876543210" } }), 401);
+  expectStatus("POST /api/loyalty/erase → 401", await call("POST", "/api/loyalty/erase", { body: { phone: "9876543210" } }), 401);
 
   const a = await createTenant("Orders A");
   const b = await createTenant("Orders B");
@@ -276,6 +277,32 @@ async function main() {
   expectStatus("cancel an active order → 200", await call("PATCH", `/api/orders/${cancelId}`, { cookie: a.cookie, body: { status: "cancelled" } }), 200);
   expectStatus("cancelled is final → 409", await call("PATCH", `/api/orders/${cancelId}`, { cookie: a.cookie, body: { status: "completed" } }), 409);
   check("a cancelled order earns no stamp", (await call("POST", "/api/loyalty", { body: { phone: "9123456789" }, cookie: a.cookie })).json?.data?.stamps === 0);
+
+  section("Deleting a customer's loyalty data");
+  // A regular with a card and an order still being prepared withdraws consent.
+  await sql.query(`INSERT INTO loyalty_cards (cafe_id, phone, stamps) VALUES ($1, '919811111111', 4)`, [a.cafeId]);
+  const pending = (await placeOrder({ ...good, customerName: "Leela", loyalty: true, customerPhone: "9811111111" })).json?.data;
+  const pendingId = ((await call("GET", "/api/orders", { cookie: a.cookie })).json?.data?.orders ?? []).find((o) => o.number === pending?.number)?.id;
+  const phoneRows = async () =>
+    (await sql.query(
+      `SELECT (SELECT count(*)::int FROM loyalty_cards WHERE cafe_id = $1 AND phone = '919811111111') AS cards,
+              (SELECT count(*)::int FROM orders WHERE cafe_id = $1 AND customer_phone = '919811111111') AS orders`,
+      [a.cafeId],
+    ))[0];
+  expectStatus("invalid number → 400", await call("POST", "/api/loyalty/erase", { cookie: a.cookie, body: { phone: "123" } }), 400);
+  result = await call("POST", "/api/loyalty/erase", { cookie: b.cookie, body: { phone: "9811111111" } });
+  let rows = await phoneRows();
+  check("café B deleting the same number touches nothing in café A", result.status === 200 && result.json?.data?.cardDeleted === false && rows.cards === 1 && rows.orders === 1, JSON.stringify({ result: result.json, rows }));
+  result = await call("POST", "/api/loyalty/erase", { cookie: a.cookie, body: { phone: "+91 98111 11111" } });
+  rows = await phoneRows();
+  check("deleting removes the card and the number from every order", result.status === 200 && result.json?.data?.cardDeleted === true && result.json?.data?.ordersCleared === 1 && rows.cards === 0 && rows.orders === 0, JSON.stringify({ result: result.json, rows }));
+  for (const status of ["preparing", "ready", "completed"]) {
+    await call("PATCH", `/api/orders/${pendingId}`, { cookie: a.cookie, body: { status } });
+  }
+  rows = await phoneRows();
+  check("completing their order afterwards does not bring the card back", rows.cards === 0, JSON.stringify(rows));
+  const pendingView = (await call("GET", `/api/public/orders/${pending?.token}`)).json?.data;
+  check("their order's status page no longer shows any part of the number", !pendingView?.loyalty?.phone && !pendingView?.loyalty?.card, JSON.stringify(pendingView?.loyalty));
 
   section("QR codes and table changes");
   const oldToken = counter.token;

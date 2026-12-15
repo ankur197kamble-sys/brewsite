@@ -160,7 +160,7 @@ export default async function PrivacyPage() {
             By placing an order you agree to us using your name and order as described here. Ticking
             &ldquo;Collect a loyalty stamp&rdquo; is your consent for us to keep your mobile number for stamps.
             You can withdraw that consent at any time, as easily as you gave it: just {contact}, and we will
-            delete your number and stamps.
+            delete your number and stamps and remove your number from your past orders.
           </p>
           <p>Loyalty stamps are for customers aged 18 or over. Younger customers can still order with just a name.</p>
         </Section>
