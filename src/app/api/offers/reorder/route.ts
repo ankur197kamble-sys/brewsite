@@ -1,3 +1,4 @@
+import { refreshPublicContent } from "@/app/db/public-cache";
 import { reorderOffers } from "@/app/db/offers";
 import { getCafeSession } from "@/app/lib/session";
 import { validateReorderIds } from "@/app/lib/offers";
@@ -29,6 +30,7 @@ export async function PATCH(request: Request) {
       return apiError("ids must list every offer exactly once", 400);
     }
 
+    refreshPublicContent(session.cafeId);
     return apiSuccess({ reordered: true });
   } catch (error) {
     logError("Failed to reorder offers:", error);

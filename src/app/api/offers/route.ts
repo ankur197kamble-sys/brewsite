@@ -1,3 +1,4 @@
+import { refreshPublicContent } from "@/app/db/public-cache";
 import { createOffer, getOffers } from "@/app/db/offers";
 import { getCafeSession } from "@/app/lib/session";
 import { validateOfferInput } from "@/app/lib/offers";
@@ -27,6 +28,7 @@ export async function POST(request: Request) {
 
     // cafeId comes from the session only; any cafeId in the body is ignored.
     const offer = await createOffer(session.cafeId, parsed.value);
+    refreshPublicContent(session.cafeId);
     return apiSuccess(offer, 201);
   } catch (error) {
     logError("Failed to create offer:", error);

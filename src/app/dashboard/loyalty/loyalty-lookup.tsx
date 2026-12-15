@@ -20,6 +20,7 @@ export function LoyaltyLookup() {
   const [confirming, setConfirming] = useState(false);
   const [code, setCode] = useState("");
   const codeDigits = code.replace(/[\s-]/g, "");
+  const [confirmingErase, setConfirmingErase] = useState(false);
 
   async function lookUp(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -72,6 +73,37 @@ export function LoyaltyLookup() {
     } finally {
       setBusy(false);
       setConfirming(false);
+    }
+  }
+
+  async function erase() {
+    if (!card) return;
+    setBusy(true);
+    setError(null);
+    try {
+      const response = await fetch("/api/loyalty/erase", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ phone: card.phone }),
+      });
+      const payload: unknown = await response.json().catch(() => null);
+      if (!response.ok) setError(errorMessage(payload) ?? "Could not delete this customer's data");
+      else {
+        const { ordersCleared } = (payload as { data: { ordersCleared: number } }).data;
+        setNotice(
+          `Deleted. ${maskPhone(card.phone)} and its stamps are gone` +
+            (ordersCleared > 0
+              ? `, and the number was removed from ${ordersCleared} past order${ordersCleared === 1 ? "" : "s"}.`
+              : "."),
+        );
+        setCard(null);
+        setPhone("");
+      }
+    } catch {
+      setError("Network error. Please try again.");
+    } finally {
+      setBusy(false);
+      setConfirmingErase(false);
     }
   }
 
@@ -177,6 +209,23 @@ export function LoyaltyLookup() {
         </section>
       )}
 
+      {card && (
+        <div className="mt-4">
+          <button
+            type="button"
+            onClick={() => setConfirmingErase(true)}
+            disabled={busy}
+            className="min-h-11 rounded-full border border-red-900/25 px-5 text-sm font-semibold text-red-900 transition hover:bg-red-50 disabled:opacity-50"
+          >
+            Delete this customer&apos;s loyalty data
+          </button>
+          <p className="mt-2 text-xs text-black/55">
+            Use this when a customer asks you to forget their number. It removes their stamps and their number
+            from past orders, and cannot be undone.
+          </p>
+        </div>
+      )}
+
       <ConfirmDialog
         open={confirming}
         title="Redeem a treat?"
@@ -185,6 +234,20 @@ export function LoyaltyLookup() {
         busy={busy}
         onConfirm={redeem}
         onCancel={() => setConfirming(false)}
+      />
+
+      <ConfirmDialog
+        open={confirmingErase}
+        title="Delete this customer's loyalty data?"
+        message={
+          card
+            ? `This permanently deletes ${maskPhone(card.phone)}, its stamps and unused treats, and removes the number from every past order. It cannot be undone.`
+            : ""
+        }
+        confirmLabel="Delete"
+        busy={busy}
+        onConfirm={erase}
+        onCancel={() => setConfirmingErase(false)}
       />
     </div>
   );

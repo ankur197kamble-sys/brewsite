@@ -511,6 +511,31 @@ export async function getLoyaltyCard(cafeId: number, phone: string): Promise<Loy
 }
 
 /**
+ * Deletes a customer's loyalty data when they withdraw consent: their card
+ * (number and stamps) and the copy of their number on every order, including
+ * orders still being prepared. Clearing the orders first matters: completing
+ * an order that still carried the number would create the card again.
+ * Both statements run in one transaction.
+ */
+export async function eraseLoyaltyCustomer(
+  cafeId: number,
+  phone: string,
+): Promise<{ cardDeleted: boolean; ordersCleared: number }> {
+  const [cleared, deleted] = await db.batch([
+    db
+      .update(orders)
+      .set({ customerPhone: null, updatedAt: new Date() })
+      .where(and(eq(orders.cafeId, cafeId), eq(orders.customerPhone, phone)))
+      .returning({ id: orders.id }),
+    db
+      .delete(loyaltyCards)
+      .where(and(eq(loyaltyCards.cafeId, cafeId), eq(loyaltyCards.phone, phone)))
+      .returning({ id: loyaltyCards.id }),
+  ]);
+  return { cardDeleted: deleted.length > 0, ordersCleared: cleared.length };
+}
+
+/**
  * True if `code` is the treat code of one of this number's collected orders
  * at this café, i.e. the person at the counter holds that order's link.
  */

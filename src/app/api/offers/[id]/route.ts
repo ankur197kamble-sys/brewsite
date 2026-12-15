@@ -1,3 +1,4 @@
+import { refreshPublicContent } from "@/app/db/public-cache";
 import { deleteOffer, getOffer, moveOffer, updateOffer } from "@/app/db/offers";
 import { getCafeSession } from "@/app/lib/session";
 import { datesAreOrdered, validateOfferPatch } from "@/app/lib/offers";
@@ -30,6 +31,7 @@ export async function PATCH(request: Request, context: Context) {
       if (moved === "conflict") {
         return apiError("Your offers changed. Please refresh and try again.", 409);
       }
+      refreshPublicContent(session.cafeId);
       return apiSuccess({ moved: true });
     }
 
@@ -57,6 +59,7 @@ export async function PATCH(request: Request, context: Context) {
     const offer = await updateOffer(cafeId, offerId, parsed.value);
     if (!offer) return apiError("Offer not found", 404);
 
+    refreshPublicContent(session.cafeId);
     return apiSuccess(offer);
   } catch (error) {
     logError("Failed to update offer:", error);
@@ -75,6 +78,7 @@ export async function DELETE(_request: Request, context: Context) {
     const deleted = await deleteOffer(session.cafeId, offerId);
     if (!deleted) return apiError("Offer not found", 404);
 
+    refreshPublicContent(session.cafeId);
     return apiSuccess({ deleted: true });
   } catch (error) {
     logError("Failed to delete offer:", error);

@@ -1,8 +1,6 @@
 import { cache } from "react";
 import { cafe as fallbackCafe } from "@/app/data/cafe";
-import { getCafe } from "@/app/db/cafe";
-import { getMenu } from "@/app/db/menu";
-import { getPublishedOffers } from "@/app/db/offers";
+import { getCachedCafe, getCachedMenu, getCachedOffers } from "@/app/db/public-cache";
 import { toPublicOffers, type OfferView } from "@/app/lib/offers";
 import { priceToPaise } from "@/app/lib/orders";
 import { getSiteCafe, type SiteCafe } from "@/app/lib/site-cafe";
@@ -21,7 +19,7 @@ export type AppMenuSection = { id: number; name: string; items: AppMenuItem[] };
 
 /** Only what a customer can actually order: published dishes with a price. */
 export async function loadAppMenu(cafeId: number): Promise<AppMenuSection[]> {
-  const categories = await getMenu(cafeId);
+  const categories = await getCachedMenu(cafeId);
   return categories
     .map((category) => ({
       id: category.id,
@@ -68,7 +66,7 @@ export async function loadAppData(): Promise<AppData | null> {
   const cafeId = getPublicCafeId();
   try {
     const [dbCafe, menu, offers] = await withRetry(() =>
-      Promise.all([getCafe(cafeId), loadAppMenu(cafeId), getPublishedOffers(cafeId)]),
+      Promise.all([getCachedCafe(cafeId), loadAppMenu(cafeId), getCachedOffers(cafeId)]),
     );
     if (!dbCafe) return null;
     return { cafe: getSiteCafe(dbCafe, fallbackCafe), menu, offers: toPublicOffers(offers) };
@@ -86,7 +84,7 @@ export async function loadAppData(): Promise<AppData | null> {
 export const loadCafeHeadline = cache(
   async (): Promise<{ name: string; tagline: string } | null> => {
     try {
-      const dbCafe = await withRetry(() => getCafe(getPublicCafeId()));
+      const dbCafe = await withRetry(() => getCachedCafe(getPublicCafeId()));
       if (!dbCafe) return null;
       const { name, tagline } = getSiteCafe(dbCafe, fallbackCafe);
       return { name, tagline };
