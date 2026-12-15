@@ -15,6 +15,9 @@ import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { neon } from "@neondatabase/serverless";
 import { BACKUP_DIR, TABLES } from "./lib/backup-core.mjs";
+import { refuseLiveDatabase } from "./lib/live-guard.mjs";
+
+refuseLiveDatabase("the backup tests");
 
 const database = neon(process.env.DATABASE_URL);
 const run = randomBytes(3).toString("hex");
