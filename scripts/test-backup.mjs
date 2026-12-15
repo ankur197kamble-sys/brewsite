@@ -296,8 +296,14 @@ async function main() {
 
   result = cli("restore.mjs", [backupFile, "--all", "--schema", testSchema]);
   check("preview of a full rebuild succeeds", result.code === 0, result.out);
+  check("the preview warns what a full rebuild brings back", result.out.includes("After --apply, do these straight away") && result.out.includes("npm run set-password --"), result.out);
   result = cli("restore.mjs", [backupFile, "--all", "--apply", "--schema", testSchema]);
   check("full rebuild succeeds", result.code === 0, result.out);
+  check(
+    "it ends with the after-restore checklist (passwords, QR codes, forgotten customers, photos)",
+    ["Do these now", "set-password", "New QR", "Look up each one", "Gallery"].every((text) => result.out.includes(text)),
+    result.out.slice(-800),
+  );
   for (const table of TABLES) {
     const rows = (await sql.query(`SELECT to_jsonb(t) AS row FROM ${testSchema}.${table} t ORDER BY id`)).map((r) => r.row);
     check(

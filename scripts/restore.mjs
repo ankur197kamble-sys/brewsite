@@ -12,6 +12,9 @@
  * --all        Rebuilds every table into a fresh, empty database (after
  *              `npm run db:push` on a new database). Refuses to run if any
  *              table already has data, so it can never overwrite anything.
+ *              It brings back everything as it was at backup time, including
+ *              old passwords, old table QR links and customers who asked to
+ *              be forgotten since, so it ends with a checklist to undo that.
  *
  * Nothing is written without --apply. Before writing, a safety backup of the
  * current data is saved, and all changes run in a single transaction that
@@ -147,6 +150,32 @@ const describe = (row) => row.name ?? row.title ?? row.alt ?? row.url ?? `#${row
 
 /* ------------------------------------------------------------- --all mode */
 
+/**
+ * A full restore puts back what was revoked after the backup was taken: a
+ * changed password works again, a staff member who was removed can sign in,
+ * a table QR link that was replaced (because it leaked) orders again, and a
+ * customer who asked to be forgotten is back. The owner must redo those.
+ */
+function printAfterFullRestoreChecklist(applied) {
+  const staff = backup.tables.users.rows.map((row) => row.email).filter(Boolean);
+  const tables = backup.tables.cafe_tables?.rows.length ?? 0;
+  console.log(`
+${applied ? "Do these now" : "After --apply, do these straight away"}. The database is back to ${backup.createdAt},
+so anything changed or removed since then for safety has come back:
+
+  1. Passwords: every staff login has its password from that day again.
+     Set a new one for each (and delete anyone who should no longer have access):
+${staff.length ? staff.map((email) => `       npm run set-password -- ${email}`).join("\n") : "       (no staff logins in this backup)"}
+  2. Table QR codes: a code you replaced since then works again. On
+     Dashboard > Tables & QR, press "New QR" on each of the ${tables} table(s)
+     and print the new codes.
+  3. Forgotten customers: anyone who asked you to delete their loyalty data
+     since then is back. Look up each one on Dashboard > Loyalty and delete
+     them again.
+  4. Photos: a photo deleted since then may be listed again. Check
+     Dashboard > Gallery and delete it again if needed.`);
+}
+
 if (all) {
   const counts = await sql.transaction((txn) =>
     [...TABLES, "sessions"].map((table) => txn.query(`SELECT count(*)::int AS n FROM ${tableRef(schema, table)}`)),
@@ -165,6 +194,7 @@ if (all) {
   const differs = reportSchemaDifferences(differences);
 
   if (!apply) {
+    printAfterFullRestoreChecklist(false);
     console.log("\nPreview only. Re-run with --apply to write.");
     process.exit(0);
   }
@@ -186,6 +216,7 @@ if (all) {
     ),
   ]);
   console.log("\n✓ Restore complete.");
+  printAfterFullRestoreChecklist(true);
   process.exit(0);
 }
 
