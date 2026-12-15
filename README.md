@@ -140,6 +140,19 @@ If the whole database is ever lost, create a new one, run `npm run db:push`
 against it, then use `npm run restore -- <file>.json --all --apply`. `--all`
 refuses to run on a database that already has data.
 
+A full restore puts everything back as it was on the backup's date, including
+things you changed since then to stay safe. It ends with a checklist. Do it
+straight away:
+
+1. **Passwords:** set a new password for every staff login
+   (`npm run set-password -- <email>`), and delete anyone who should no longer
+   have access.
+2. **Table QR codes:** a QR code you replaced since the backup works again.
+   Make a new one for every table and reprint.
+3. **Forgotten customers:** anyone who asked to have their loyalty data
+   deleted since the backup is back. Delete them again on the Loyalty page.
+4. **Photos:** a gallery photo deleted since the backup may be listed again.
+
 `npm run test:backup` proves that backups restore. It runs on a throwaway
 café and a temporary schema, and needs no dev server.
 
