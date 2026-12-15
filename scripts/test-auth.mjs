@@ -48,8 +48,10 @@ async function signIn(email, password, { ip = freshIp(), headers = {}, raw } = {
     headers: { "Content-Type": "application/json", "X-Forwarded-For": ip, ...headers },
     body: raw ?? JSON.stringify({ email, password }),
   });
-  const cookie = response.headers.getSetCookie().some((header) => header.startsWith("brewsite_session="));
-  return { status: response.status, json: await response.json().catch(() => null), cookie };
+  const setCookies = response.headers.getSetCookie();
+  const cookie = setCookies.some((header) => header.startsWith("brewsite_session="));
+  const knownDevice = setCookies.find((header) => header.startsWith("brewsite_known_device="))?.split(";")[0];
+  return { status: response.status, json: await response.json().catch(() => null), cookie, knownDevice };
 }
 
 async function addUser(cafeId, label) {
@@ -116,6 +118,10 @@ async function main() {
     statuses(burstRuns).join(","),
   );
 
+  // The owner signed in on their phone before the attack began.
+  const ownerPhone = await signIn(target.email, target.password);
+  check("a successful sign-in marks the browser as a known device", ownerPhone.status === 200 && Boolean(ownerPhone.knownDevice), `${ownerPhone.status}`);
+
   const spread = [];
   for (let start = 0; start < 50; start += 10) {
     spread.push(
@@ -126,7 +132,16 @@ async function main() {
   }
   check("50 guesses at one account from 50 networks → 401 each", tally(spread, 401) === 50, statuses(spread).join(","));
   result = await signIn(target.email, target.password);
-  check("then that account waits everywhere, even with the right password: 429", result.status === 429 && !result.cookie, `${result.status}`);
+  check("then a new browser waits, even with the right password: 429", result.status === 429 && !result.cookie, `${result.status}`);
+  result = await signIn(target.email, target.password, { headers: { Cookie: `brewsite_known_device=${Date.now() + 9e8}.${"0".repeat(64)}` } });
+  check("a forged known-device mark does not get past the ceiling: 429", result.status === 429, `${result.status}`);
+  const otherKnown = await signIn(owner.email, owner.password);
+  result = await signIn(target.email, target.password, { headers: { Cookie: otherKnown.knownDevice } });
+  check("a device known for another account does not get past it either: 429", result.status === 429, `${result.status}`);
+  result = await signIn(target.email, "wrong-guess-password", { headers: { Cookie: ownerPhone.knownDevice } });
+  check("a known device with a wrong password still gets 401", result.status === 401, `${result.status}`);
+  result = await signIn(target.email, target.password, { headers: { Cookie: ownerPhone.knownDevice } });
+  check("…but the owner's known device still signs in: 200", result.status === 200 && result.cookie, `${result.status}`);
 
   const sprayer = freshIp();
   const sprays = [];
@@ -136,6 +151,8 @@ async function main() {
   check("twenty failed sign-ins from one network → 401 each", tally(sprays, 401) === 20, statuses(sprays).join(","));
   result = await signIn(owner.email, owner.password, { ip: sprayer });
   check("then that network waits, even with a right password: 429", result.status === 429 && !result.cookie, `${result.status}`);
+  result = await signIn(owner.email, owner.password, { ip: sprayer, headers: { Cookie: otherKnown.knownDevice } });
+  check("…except for a device that signed in to that account before: 200", result.status === 200 && result.cookie, `${result.status}`);
 
   const home = freshIp();
   const forgiven = [];
