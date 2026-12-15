@@ -134,16 +134,21 @@ export type PublicGallery = {
 /**
  * What the public site renders.
  *
- * Falls back to the café's legacy image list (which itself falls back to the
- * static demo photos) whenever there is nothing published, so the gallery band
- * is never empty and a new café never ships a broken-looking page.
+ * A café that has never used the gallery manager (`managed` false) gets its
+ * older image list, which itself falls back to the static demo photos, so a
+ * new café never ships a broken-looking page. Once it manages its gallery,
+ * only its published photos are shown: hiding every photo hides the band,
+ * and nothing it hid or deleted can come back through the older list.
  */
 export function toPublicGallery(
   images: GalleryImageView[],
   fallbackUrls: readonly string[],
   cafeName: string,
+  managed: boolean,
 ): PublicGallery {
   const published = images.filter((image) => image.isPublished);
+
+  if (published.length === 0 && managed) return { isFallback: false, images: [] };
 
   if (published.length === 0) {
     return {

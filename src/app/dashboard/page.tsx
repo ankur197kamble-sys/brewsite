@@ -49,11 +49,11 @@ export default async function Dashboard() {
           : `${publishedCount} of ${items.length} visible`,
     },
     {
-      // Mirrors the public fallback chain: published gallery photos, then the
-      // café's older photo list, then the demo photos.
+      // Mirrors the public site: once the café manages its gallery only its
+      // own visible photos count; before that, the older list, then demo.
       label: "Gallery images",
       value:
-        visibleImages > 0
+        gallery.length > 0
           ? `${visibleImages} of ${gallery.length} visible`
           : legacyImages > 0
             ? `${legacyImages} older photo${legacyImages === 1 ? "" : "s"}`

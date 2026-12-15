@@ -83,15 +83,19 @@ export default async function Home() {
   let dbCafe: DbCafe | undefined;
   let menuCategories: MenuCategoryView[] = [];
   let galleryRows: GalleryImageView[] = [];
+  let galleryManaged = false;
   let offerRows: OfferView[] = [];
 
   try {
-    [dbCafe, menuCategories, galleryRows, offerRows] = await Promise.all([
+    let gallery: Awaited<ReturnType<typeof getPublishedGallery>>;
+    [dbCafe, menuCategories, gallery, offerRows] = await Promise.all([
       loadPublicCafe(),
       getMenu(cafeId),
       getPublishedGallery(cafeId),
       getPublishedOffers(cafeId),
     ]);
+    galleryRows = gallery.published;
+    galleryManaged = gallery.managed;
   } catch (error) {
     console.error("Failed to load café from database:", error);
   }
@@ -115,12 +119,13 @@ export default async function Home() {
   const compactMenu = menuItemCount > 16;
   const showMenuNav =
     menu.sections.length > 3 && menu.sections.every((section) => section.name);
-  // Managed gallery first, then the café's legacy image list, which itself
-  // falls back to the static demo photos — so this band is never empty.
+  // Managed gallery first; a café that has never used it gets its older
+  // image list, which itself falls back to the static demo photos.
   const gallery = toPublicGallery(
     galleryRows,
     siteCafe.galleryImages,
     siteCafe.name,
+    galleryManaged,
   );
   // Only offers that are published and inside their date window. The section
   // is omitted entirely when empty rather than rendering a hollow band.
@@ -231,33 +236,35 @@ export default async function Home() {
       </section>
 
       {/* --------------------------------------------------------- gallery */}
-      <section
-        aria-label={`Inside ${siteCafe.name}`}
-        className="shell grid grid-cols-2 gap-3 pb-6 sm:gap-4 lg:grid-cols-12 lg:gap-6"
-      >
-        {gallery.images.map((image, index) => {
-          const tile = galleryTiles[index % galleryTiles.length];
+      {gallery.images.length > 0 && (
+        <section
+          aria-label={`Inside ${siteCafe.name}`}
+          className="shell grid grid-cols-2 gap-3 pb-6 sm:gap-4 lg:grid-cols-12 lg:gap-6"
+        >
+          {gallery.images.map((image, index) => {
+            const tile = galleryTiles[index % galleryTiles.length];
 
-          return (
-            <Reveal
-              key={image.key}
-              delay={index * 130}
-              variant="scale"
-              className={tile.wrap}
-            >
-              <figure className={`image-frame relative ${tile.frame}`}>
-                <CafeImage
-                  src={image.url}
-                  alt={image.alt}
-                  className="object-cover"
-                  fill
-                  sizes={tile.sizes}
-                />
-              </figure>
-            </Reveal>
-          );
-        })}
-      </section>
+            return (
+              <Reveal
+                key={image.key}
+                delay={index * 130}
+                variant="scale"
+                className={tile.wrap}
+              >
+                <figure className={`image-frame relative ${tile.frame}`}>
+                  <CafeImage
+                    src={image.url}
+                    alt={image.alt}
+                    className="object-cover"
+                    fill
+                    sizes={tile.sizes}
+                  />
+                </figure>
+              </Reveal>
+            );
+          })}
+        </section>
+      )}
 
       {/* ---------------------------------------------------------- offers */}
       {offers.length > 0 && (

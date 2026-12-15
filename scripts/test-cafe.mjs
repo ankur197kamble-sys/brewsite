@@ -6,7 +6,10 @@
  *
  * Works only on two throwaway "[test] …" cafés, deleted afterwards.
  */
+import { neon } from "@neondatabase/serverless";
 import { call, check, createTenant, expectStatus, finish, section, tag } from "./lib/harness.mjs";
+
+const sql = neon(process.env.DATABASE_URL);
 
 const base = {
   name: "Test Café",
@@ -86,6 +89,17 @@ async function main() {
   check("a forged cafeId/id in the body cannot touch café B", bAfter?.name === bBefore?.name && bAfter?.id === b.cafeId);
   check("café A's save applied to café A", (await getCafe(a.cookie))?.name === tag("A again"));
   check("each café reads only its own row", (await getCafe(a.cookie))?.id === a.cafeId && bAfter?.id === b.cafeId);
+
+  section("Deleted gallery photos stay deleted");
+  const oldPhoto = "https://images.unsplash.com/photo-old-private";
+  await sql.query(`UPDATE cafes SET gallery_images = $2 WHERE id = $1`, [a.cafeId, JSON.stringify([oldPhoto])]);
+  const added = await call("POST", "/api/gallery", { cookie: a.cookie, body: { url: oldPhoto, alt: "Old photo" } });
+  const photoId = added.json?.data?.id;
+  check("(setup) a photo copied from the older list is in the gallery", added.status === 201 || added.status === 200, `${added.status}`);
+  expectStatus("café B cannot delete café A's photo → 404", await call("DELETE", `/api/gallery/${photoId}`, { cookie: b.cookie }), 404);
+  expectStatus("café A deletes it → 200", await call("DELETE", `/api/gallery/${photoId}`, { cookie: a.cookie }), 200);
+  const [{ gallery_images: legacy }] = await sql.query(`SELECT gallery_images FROM cafes WHERE id = $1`, [a.cafeId]);
+  check("deleting it also clears the older list, so the photo cannot come back", legacy === null, String(legacy));
 }
 
 await finish(main);
