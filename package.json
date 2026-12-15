@@ -24,6 +24,7 @@
     "import-cafe": "node --env-file=.env.live scripts/import-cafe.mjs",
     "backup": "node --env-file=.env.live scripts/backup.mjs",
     "restore": "node --env-file=.env.live scripts/restore.mjs",
+    "scrub:preview": "node --env-file=.env.preview scripts/scrub-preview.mjs",
     "test:cafe": "node --env-file=.env.local scripts/test-cafe.mjs",
     "test:backup": "node --env-file=.env.local scripts/test-backup.mjs",
     "test:orders": "node --env-file=.env.local scripts/test-orders.mjs",

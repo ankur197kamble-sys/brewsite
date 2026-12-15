@@ -16,6 +16,25 @@ const LIVE_ENDPOINT_FINGERPRINTS = new Set([
   "dcfe13643cc8bf0162bed6ff73211ce710d7d477e6052997562bc872cb76f69b",
 ]);
 
+// The Neon "preview" branch, used by Vercel previews of pull requests. Only
+// scripts/scrub-preview.mjs uses this list: it may change data only here.
+// "Reset from parent" keeps the endpoint, so this stays valid after a reset;
+// if the preview branch is ever deleted and recreated, add the new endpoint.
+const PREVIEW_ENDPOINT_FINGERPRINTS = new Set([
+  "2b583ab6159ae4f61d7f8caa5381ec1767bbddb026c85d70062a307802d1a7f8",
+]);
+
+function fingerprint(databaseUrl) {
+  const id = endpointId(databaseUrl ?? "");
+  return id ? createHash("sha256").update(id).digest("hex") : null;
+}
+
+/** True only for the Neon preview branch's endpoint. */
+export function isPreviewDatabase(databaseUrl = process.env.DATABASE_URL) {
+  const hash = fingerprint(databaseUrl);
+  return hash !== null && PREVIEW_ENDPOINT_FINGERPRINTS.has(hash);
+}
+
 /** The Neon endpoint id of a connection string, e.g. "ep-cool-name-123456". */
 export function endpointId(databaseUrl) {
   let host;
@@ -28,9 +47,8 @@ export function endpointId(databaseUrl) {
 }
 
 export function isLiveDatabase(databaseUrl = process.env.DATABASE_URL) {
-  const id = endpointId(databaseUrl ?? "");
-  if (!id) return false;
-  return LIVE_ENDPOINT_FINGERPRINTS.has(createHash("sha256").update(id).digest("hex"));
+  const hash = fingerprint(databaseUrl);
+  return hash !== null && LIVE_ENDPOINT_FINGERPRINTS.has(hash);
 }
 
 /** Stops the script if it is about to run against the live database. */

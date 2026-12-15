@@ -65,7 +65,7 @@ change a café's live site:
 
 | Environment | Neon branch | Used by | Set in |
 |---|---|---|---|
-| Production | `main` | the live site | Vercel, Production only |
+| Production | `production` | the live site | Vercel, Production only |
 | Preview | `preview` | Vercel previews of pull requests | Vercel, Preview only |
 | Development | `dev` | `npm run dev`, `npm test` | `.env.local` |
 
@@ -78,6 +78,17 @@ The test suites refuse to run if `.env.local` points at the live database
 (`scripts/lib/live-guard.mjs` holds a fingerprint of its Neon endpoint, never
 the address). To refresh the dev or preview data, use **Reset from parent** on
 that branch in the Neon console.
+
+The preview branch is read by pull-request previews, so after every reset of
+it, remove the real people's data that the reset copied in:
+
+```bash
+npm run scrub:preview              # shows what would change
+npm run scrub:preview -- --apply   # fake names and numbers, no staff logins
+```
+
+It runs only against the preview branch (`.env.preview`, git-ignored) and
+refuses every other database.
 
 Schema changes: try them with `npm run db:push` (dev), then apply them with
 `npm run db:push:live` before merging the code that needs them.
@@ -224,11 +235,13 @@ bucket must point inside `/cafes/` and carry no `?query`.
    automatically.
 2. The project name becomes the address (`<name>.vercel.app`).
 3. Under **Environment Variables**, add:
-   - `DATABASE_URL`: the live (main) branch for **Production** only, and the
+   - `DATABASE_URL`: the live (`production`) branch for **Production** only, and the
      Neon `preview` branch for **Preview** only. Paste them only into Vercel.
    - `SITE_PREVIEW` = `true` while the café is not yet a customer: every page
      is marked `noindex` so search engines never list the demo.
-   - The five R2 variables, once photo uploads are set up.
+   - The five R2 variables, once photo uploads are set up, for **Production**
+     only: their key can change or delete every café's photos, and previews
+     build code from pull requests.
 4. Click **Deploy**.
 
 `vercel.json` pins the server functions to Singapore (`sin1`), next to the
