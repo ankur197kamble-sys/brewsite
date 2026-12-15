@@ -11,13 +11,19 @@ import { apiError, apiSuccess, readJsonBody } from "@/app/lib/api-response";
 import { asRecord } from "@/app/lib/json";
 import { logError } from "@/app/lib/log";
 import { clientAddress, secretHash } from "@/app/lib/secret-hash";
+import { isKnownDevice, rememberKnownDevice } from "@/app/lib/known-device";
 
 /**
  * Sign-in attempts allowed per LOGIN_WINDOW_MINUTES before sign-in pauses:
  * - one account from one network: the tight limit on password guessing;
  * - one account from anywhere: a ceiling against guessing spread over many
- *   networks, set high so a stranger cannot lock the owner out;
+ *   networks;
  * - one network, across all accounts: stops trying many emails at once.
+ *
+ * A stranger can fill the last two on purpose, so a browser that has signed
+ * in to the account before (see known-device.ts) skips them. It still has
+ * the first, tight limit, so the owner is never locked out and a guesser
+ * gains nothing.
  */
 const MAX_ATTEMPTS_PER_ACCOUNT_AND_NETWORK = 5;
 const MAX_ATTEMPTS_PER_ACCOUNT = 50;
@@ -50,10 +56,12 @@ export async function POST(request: Request) {
       ip: secretHash(`login-ip:${address}`),
     };
     const attempt = await claimLoginAttempt(keys);
+    const knownDevice = await isKnownDevice(email);
     if (
       attempt.counts.pair > MAX_ATTEMPTS_PER_ACCOUNT_AND_NETWORK ||
-      attempt.counts.email > MAX_ATTEMPTS_PER_ACCOUNT ||
-      attempt.counts.ip > MAX_ATTEMPTS_PER_NETWORK
+      (!knownDevice &&
+        (attempt.counts.email > MAX_ATTEMPTS_PER_ACCOUNT ||
+          attempt.counts.ip > MAX_ATTEMPTS_PER_NETWORK))
     ) {
       await forgetLoginAttempt(attempt);
       return apiError(
@@ -77,6 +85,7 @@ export async function POST(request: Request) {
 
     await clearLoginAttempts(keys, attempt);
     await startSession(user.id);
+    await rememberKnownDevice(email);
 
     return apiSuccess({ email: user.email });
   } catch (error) {
