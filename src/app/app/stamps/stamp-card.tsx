@@ -11,7 +11,7 @@ const RETRY_MS = 6000;
 /** While a stamp is on its way, check again now and then. */
 const PENDING_POLL_MS = 15000;
 
-type Card = { stamps: number; rewardsAvailable: number };
+type Card = { stamps: number; rewardsAvailable: number; treatCode: string | null };
 
 type CardLookup =
   | { kind: "loading" }
@@ -213,9 +213,17 @@ export function StampCard() {
           })}
         </ol>
 
-        <p className="mt-6 text-sm leading-6 text-[var(--app-deep-muted)]">
+        {reward && card.treatCode && (
+          <div className="mt-6">
+            <p className="text-sm text-[var(--app-deep-muted)]">Your treat code</p>
+            <p className="mt-1 font-mono text-3xl font-semibold tracking-[0.25em]" aria-label={`Treat code ${card.treatCode.split("").join(" ")}`}>
+              {card.treatCode.slice(0, 3)} {card.treatCode.slice(3)}
+            </p>
+          </div>
+        )}
+        <p className="mt-4 text-sm leading-6 text-[var(--app-deep-muted)]">
           {reward
-            ? "Show this screen at the counter to claim your treat."
+            ? "Show this code at the counter to claim your treat. Keep it to yourself: it is your proof that the card is yours."
             : "One stamp is added each time you collect an order."}
         </p>
       </section>

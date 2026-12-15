@@ -264,12 +264,19 @@ async function main() {
   const cardB = (await call("POST", "/api/loyalty", { body: { phone: "9876543210" }, cookie: b.cookie })).json?.data;
   check("stamps are per café (café B sees 0 for the same number)", cardB?.stamps === 0);
   expectStatus("invalid phone lookup → 400", await call("POST", "/api/loyalty", { body: { phone: "123" }, cookie: a.cookie }), 400);
-  expectStatus("no reward yet → 409", await call("POST", "/api/loyalty/redeem", { cookie: a.cookie, body: { phone: "9876543210" } }), 409);
+  const cardView = async () => (await call("GET", `/api/public/orders/${order.token}`)).json?.data?.loyalty?.card;
+  check("no treat ready → the customer's screen shows no treat code", (await cardView())?.treatCode === null);
   await sql.query(`UPDATE loyalty_cards SET stamps = 10 WHERE cafe_id = $1 AND phone = '919876543210'`, [a.cafeId]);
-  result = await call("POST", "/api/loyalty/redeem", { cookie: a.cookie, body: { phone: "+91 98765-43210" } });
-  check("10 stamps → reward redeemed", result.status === 200 && result.json?.data?.rewardsRedeemed === 1 && result.json?.data?.rewardsAvailable === 0, JSON.stringify(result.json));
-  expectStatus("redeeming again → 409", await call("POST", "/api/loyalty/redeem", { cookie: a.cookie, body: { phone: "9876543210" } }), 409);
-  expectStatus("B cannot redeem A's reward → 409", await call("POST", "/api/loyalty/redeem", { cookie: b.cookie, body: { phone: "9876543210" } }), 409);
+  const code = (await cardView())?.treatCode;
+  check("a treat ready → the customer's own screen shows a 6-digit treat code", /^\d{6}$/.test(code ?? ""), String(code));
+  expectStatus("redeeming on the number alone → 400", await call("POST", "/api/loyalty/redeem", { cookie: a.cookie, body: { phone: "9876543210" } }), 400);
+  const wrong = String((Number(code) + 1) % 1_000_000).padStart(6, "0");
+  expectStatus("a wrong treat code → 403", await call("POST", "/api/loyalty/redeem", { cookie: a.cookie, body: { phone: "9876543210", code: wrong } }), 403);
+  check("…and the treat is still there", (await cardView())?.rewardsAvailable === 1);
+  result = await call("POST", "/api/loyalty/redeem", { cookie: a.cookie, body: { phone: "+91 98765-43210", code: `${code.slice(0, 3)} ${code.slice(3)}` } });
+  check("10 stamps + the customer's code → reward redeemed", result.status === 200 && result.json?.data?.rewardsRedeemed === 1 && result.json?.data?.rewardsAvailable === 0, JSON.stringify(result.json));
+  expectStatus("redeeming again → 409", await call("POST", "/api/loyalty/redeem", { cookie: a.cookie, body: { phone: "9876543210", code } }), 409);
+  expectStatus("B cannot redeem A's reward → 403", await call("POST", "/api/loyalty/redeem", { cookie: b.cookie, body: { phone: "9876543210", code } }), 403);
 
   section("Cancelling");
   const cancelOrder = (await placeOrder({ ...good, customerName: "Ravi", loyalty: true, customerPhone: "9123456789" })).json?.data;

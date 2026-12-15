@@ -18,6 +18,8 @@ export function LoyaltyLookup() {
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [confirming, setConfirming] = useState(false);
+  const [code, setCode] = useState("");
+  const codeDigits = code.replace(/[\s-]/g, "");
   const [confirmingErase, setConfirmingErase] = useState(false);
 
   async function lookUp(event: FormEvent<HTMLFormElement>) {
@@ -27,6 +29,7 @@ export function LoyaltyLookup() {
     // A failed lookup must never leave the previous customer's card on screen.
     setCard(null);
     setNotice(null);
+    setCode("");
     try {
       const response = await fetch("/api/loyalty", {
         method: "POST",
@@ -56,12 +59,13 @@ export function LoyaltyLookup() {
       const response = await fetch("/api/loyalty/redeem", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ phone: card.phone }),
+        body: JSON.stringify({ phone: card.phone, code: codeDigits }),
       });
       const payload: unknown = await response.json().catch(() => null);
       if (!response.ok) setError(errorMessage(payload) ?? "Could not redeem");
       else {
         setCard((payload as { data: LoyaltyView }).data);
+        setCode("");
         setNotice("Treat redeemed. Enjoy!");
       }
     } catch {
@@ -172,14 +176,35 @@ export function LoyaltyLookup() {
             {card.rewardsRedeemed === 1 ? "" : "s"} redeemed
           </p>
           {card.rewardsAvailable > 0 && (
-            <button
-              type="button"
-              onClick={() => setConfirming(true)}
-              disabled={busy}
-              className="mt-5 min-h-12 rounded-full bg-[#e8b995] px-6 font-semibold text-[#27201c] transition hover:opacity-90 disabled:opacity-50"
-            >
-              Redeem a treat
-            </button>
+            <div className="mt-5">
+              <label htmlFor="treat-code" className="text-sm font-medium text-white/85">
+                Treat code from the customer&apos;s phone
+              </label>
+              <p className="mt-1 text-xs text-white/60">
+                Ask them to open the stamp card in the café&apos;s app on their own phone. Never redeem on a number
+                alone.
+              </p>
+              <div className="mt-3 flex flex-col gap-3 sm:flex-row">
+                <input
+                  id="treat-code"
+                  inputMode="numeric"
+                  autoComplete="off"
+                  maxLength={7}
+                  value={code}
+                  onChange={(event) => setCode(event.target.value)}
+                  placeholder="123 456"
+                  className="w-full rounded-xl border border-white/20 bg-white/10 px-4 py-3 font-mono text-lg tracking-[0.2em] text-white outline-none placeholder:text-white/30 focus:border-white/50 sm:w-44"
+                />
+                <button
+                  type="button"
+                  onClick={() => setConfirming(true)}
+                  disabled={busy || !/^\d{6}$/.test(codeDigits)}
+                  className="min-h-12 rounded-full bg-[#e8b995] px-6 font-semibold text-[#27201c] transition hover:opacity-90 disabled:opacity-50"
+                >
+                  Redeem a treat
+                </button>
+              </div>
+            </div>
           )}
         </section>
       )}
