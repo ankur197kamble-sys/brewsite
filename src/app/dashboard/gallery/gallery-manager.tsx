@@ -173,7 +173,8 @@ export function GalleryManager({ images }: { images: GalleryImageView[] }) {
           <h2 className="text-xl font-medium">No gallery images yet</h2>
           <p className="mx-auto mt-2 max-w-sm text-black/55">
             Add your first photo to replace the default gallery on your website.
-            Until then, the demo photos are shown.
+            Until then, your older photos (or the demo photos) are shown. Once you
+            add one, only the photos you choose here are shown.
           </p>
 
           <button

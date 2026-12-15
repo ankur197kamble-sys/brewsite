@@ -1,6 +1,6 @@
 import { and, asc, eq } from "drizzle-orm";
 import { db } from "@/app/db";
-import { galleryImages, type GalleryImageRow } from "@/app/db/schema";
+import { cafes, galleryImages, type GalleryImageRow } from "@/app/db/schema";
 import type { GalleryImageInput, GalleryImageView } from "@/app/lib/gallery";
 import type { MoveDirection, MoveResult } from "@/app/lib/validation";
 
@@ -30,22 +30,24 @@ export async function getGallery(cafeId: number): Promise<GalleryImageView[]> {
   return rows.map(toView);
 }
 
-/** Public-site read: only what the café has chosen to show. */
+/**
+ * Public-site read: only what the café has chosen to show, plus whether it
+ * manages its gallery at all. A café that does must never fall back to the
+ * older photo list, or photos it hid would come back.
+ */
 export async function getPublishedGallery(
   cafeId: number,
-): Promise<GalleryImageView[]> {
+): Promise<{ published: GalleryImageView[]; managed: boolean }> {
   const rows = await db
     .select()
     .from(galleryImages)
-    .where(
-      and(
-        eq(galleryImages.cafeId, cafeId),
-        eq(galleryImages.isPublished, true),
-      ),
-    )
+    .where(eq(galleryImages.cafeId, cafeId))
     .orderBy(asc(galleryImages.sortOrder), asc(galleryImages.id));
 
-  return rows.map(toView);
+  return {
+    published: rows.filter((row) => row.isPublished).map(toView),
+    managed: rows.length > 0,
+  };
 }
 
 /** Single image, still scoped to the café that owns it. */
@@ -107,10 +109,16 @@ export async function deleteGalleryImage(
   cafeId: number,
   imageId: number,
 ): Promise<boolean> {
-  const [row] = await db
-    .delete(galleryImages)
-    .where(and(eq(galleryImages.cafeId, cafeId), eq(galleryImages.id, imageId)))
-    .returning({ id: galleryImages.id });
+  // The older photo list (cafes.gallery_images) is cleared at the same time:
+  // it may hold this very photo, and it is shown again once no gallery rows
+  // are left, so a deleted photo would otherwise come back on the website.
+  const [[row]] = await db.batch([
+    db
+      .delete(galleryImages)
+      .where(and(eq(galleryImages.cafeId, cafeId), eq(galleryImages.id, imageId)))
+      .returning({ id: galleryImages.id }),
+    db.update(cafes).set({ galleryImages: null }).where(eq(cafes.id, cafeId)),
+  ]);
 
   return Boolean(row);
 }
